@@ -6,6 +6,14 @@
 // ({enter|1_1_2}), so we never have to match on zone names (which repeat
 // between Act 1-5 and Act 6-10).
 //
+// PoE2 also needs (verified against ExileCompass, which is tested on a live
+// PoE2 client):
+//   [INFO Client 1] [SCENE] Set Source [The Grelwood]      zone display name
+//   [INFO Client 1] : Marc (Witch) is now level 12          level-up
+//   [INFO Client 1] Una: Welcome to the Grelwood...         NPC dialogue
+// PoE2 route data is keyed by scene name, and dialogue anchors narrow
+// progress down to a single objective inside a zone.
+//
 // This only READS the log file the game writes for itself — the same
 // approach used by established overlays (Awakened PoE Trade, Exile-UI).
 
@@ -13,6 +21,28 @@ const fs = require("node:fs");
 const { EventEmitter } = require("node:events");
 
 const AREA_RE = /Generating level (\d+) area "([^"]+)"/;
+const SCENE_RE = /\[SCENE\] Set Source \[(.+?)\]/;
+const INFO_RE = /\[INFO Client \d+\] (.*)$/;
+const LEVEL_UP_RE = /^: (.+?) \(([^)]+)\) is now level (\d+)$/;
+const DIALOGUE_RE = /^([^:[]{1,60}): (.+)$/;
+const CHAT_SIGIL_RE = /^[&#$%@^]/; // player chat channels — never NPC lines
+
+/** One log line → zero or one event `{ type, ...payload }`. */
+function parseLine(line) {
+  let m = AREA_RE.exec(line);
+  if (m) return { type: "area", areaId: m[2], level: Number(m[1]) };
+  m = SCENE_RE.exec(line);
+  if (m) return m[1] === "(null)" ? null : { type: "scene", scene: m[1].trim() };
+  m = INFO_RE.exec(line);
+  if (!m) return null;
+  const payload = m[1];
+  m = LEVEL_UP_RE.exec(payload);
+  if (m) return { type: "level", name: m[1], cls: m[2], level: Number(m[3]) };
+  if (CHAT_SIGIL_RE.test(payload)) return null;
+  m = DIALOGUE_RE.exec(payload);
+  if (m) return { type: "dialogue", speaker: m[1], text: m[2] };
+  return null;
+}
 const POLL_MS = 500;
 const HISTORY_BYTES = 512 * 1024; // look back this far for the current zone
 const MAX_CHUNK = 1024 * 1024;
@@ -51,13 +81,21 @@ class ClientLogWatcher extends EventEmitter {
     const start = Math.max(0, size - HISTORY_BYTES);
     const text = await this.readRange(start, size);
     const lines = text.split(/\r?\n/);
+    let area = null;
+    let scene = null;
+    const levels = new Map(); // character name → latest level-up event
     for (let i = lines.length - 1; i >= 0; i--) {
-      const m = AREA_RE.exec(lines[i]);
-      if (m) {
-        this.emit("area", { areaId: m[2], level: Number(m[1]), initial: true });
-        return;
-      }
+      const ev = parseLine(lines[i]);
+      if (!ev) continue;
+      if (ev.type === "area" && !area) area = ev;
+      if (ev.type === "scene" && !scene) scene = ev;
+      if (ev.type === "level" && !levels.has(ev.name)) levels.set(ev.name, ev);
     }
+    // Oldest first, so the most recent character ends up "current".
+    for (const ev of [...levels.values()].reverse())
+      this.emit("level", { ...ev, initial: true });
+    if (scene) this.emit("scene", { scene: scene.scene, initial: true });
+    if (area) this.emit("area", { areaId: area.areaId, level: area.level, initial: true });
   }
 
   async poll() {
@@ -79,13 +117,8 @@ class ClientLogWatcher extends EventEmitter {
         const lines = (this.partial + text).split(/\r?\n/);
         this.partial = lines.pop() ?? "";
         for (const line of lines) {
-          const m = AREA_RE.exec(line);
-          if (m)
-            this.emit("area", {
-              areaId: m[2],
-              level: Number(m[1]),
-              initial: false,
-            });
+          const ev = parseLine(line);
+          if (ev) this.emit(ev.type, { ...ev, initial: false });
         }
       }
     } catch (err) {
@@ -143,8 +176,19 @@ class ClientLogWatcher extends EventEmitter {
 }
 
 /** Common install locations, checked in order. */
-function defaultClientLogCandidates() {
+function defaultClientLogCandidates(game = "poe1") {
   if (process.platform !== "win32") return [];
+  if (game === "poe2") {
+    return [
+      "C:\\Program Files (x86)\\Grinding Gear Games\\Path of Exile 2",
+      "C:\\Program Files\\Grinding Gear Games\\Path of Exile 2",
+      "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Path of Exile 2",
+      "C:\\Program Files\\Steam\\steamapps\\common\\Path of Exile 2",
+      "C:\\SteamLibrary\\steamapps\\common\\Path of Exile 2",
+      "D:\\SteamLibrary\\steamapps\\common\\Path of Exile 2",
+      "C:\\Program Files\\Epic Games\\pathofexile2",
+    ].map((r) => `${r}\\logs\\Client.txt`);
+  }
   const roots = [
     "C:\\Program Files (x86)\\Grinding Gear Games\\Path of Exile",
     "C:\\Program Files\\Grinding Gear Games\\Path of Exile",
@@ -157,8 +201,8 @@ function defaultClientLogCandidates() {
   return roots.map((r) => `${r}\\logs\\Client.txt`);
 }
 
-function findClientLog() {
-  return defaultClientLogCandidates().find((p) => fs.existsSync(p)) ?? null;
+function findClientLog(game = "poe1") {
+  return defaultClientLogCandidates(game).find((p) => fs.existsSync(p)) ?? null;
 }
 
-module.exports = { ClientLogWatcher, findClientLog, AREA_RE };
+module.exports = { ClientLogWatcher, findClientLog, parseLine, AREA_RE };

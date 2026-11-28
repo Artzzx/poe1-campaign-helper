@@ -49,7 +49,9 @@ const DEFAULT_SETTINGS = {
     toggleClickThrough: "Alt+L",
     toggleVisible: "Alt+V",
   },
-  clientLogPath: null,
+  game: "poe1", // "poe1" | "poe2" — tray → Game
+  clientLogPath: null, // PoE1 (kept under the old key for existing settings files)
+  clientLogPathPoe2: null,
   clickThrough: false,
   bounds: null,
 };
@@ -110,6 +112,13 @@ function registerAppProtocol() {
 }
 
 const pageUrl = (hash) => `${IS_DEV ? DEV_URL : APP_URL}#${hash}`;
+const overlayHash = () => (settings.game === "poe2" ? "/overlay-poe2" : "/overlay");
+
+const logPathKey = () => (settings.game === "poe2" ? "clientLogPathPoe2" : "clientLogPath");
+const getLogPath = () => settings[logPathKey()];
+const setLogPath = (p) => {
+  settings[logPathKey()] = p;
+};
 
 // ---------------------------------------------------------------------------
 // Windows
@@ -118,6 +127,8 @@ let overlay = null;
 let guide = null;
 let tray = null;
 let lastArea = null;
+let lastScene = null;
+const levels = new Map(); // character name → { name, cls, level }
 let hotkeyErrors = [];
 const logWatcher = new ClientLogWatcher();
 
@@ -170,7 +181,7 @@ function createOverlay() {
   overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
 
   applyClickThrough();
-  overlay.loadURL(pageUrl("/overlay"));
+  overlay.loadURL(pageUrl(overlayHash()));
   overlay.once("ready-to-show", () => overlay.showInactive());
 
   const persistBounds = () => {
@@ -247,8 +258,11 @@ function getState() {
     clickThrough: settings.clickThrough,
     hotkeys: settings.hotkeys,
     hotkeyErrors,
-    clientLogPath: settings.clientLogPath,
+    game: settings.game,
+    clientLogPath: getLogPath(),
     lastArea,
+    lastScene,
+    levels: [...levels.values()],
   };
 }
 
@@ -274,6 +288,47 @@ ipcMain.on("overlay:hide", () => {
   updateTray();
 });
 ipcMain.on("overlay:choose-client-log", () => chooseClientLog());
+
+// PoE2 Build Planner folder (where poe.ninja / Mobalytics .build files go).
+// getPath("documents") follows Windows' known-folder setting (incl. OneDrive
+// redirection); ~/Documents is a fallback for unusual setups.
+const buildPlannerDir = () => {
+  const candidates = [app.getPath("documents"), path.join(app.getPath("home"), "Documents")].map((d) =>
+    path.join(d, "My Games", "Path of Exile 2", "BuildPlanner")
+  );
+  return candidates.find((d) => fs.existsSync(d)) ?? candidates[0];
+};
+
+ipcMain.handle("overlay:list-builds", async () => {
+  try {
+    const dir = buildPlannerDir();
+    const names = (await fs.promises.readdir(dir)).filter((n) => n.toLowerCase().endsWith(".build"));
+    const files = await Promise.all(
+      names.map(async (name) => ({ name, mtime: (await fs.promises.stat(path.join(dir, name))).mtimeMs }))
+    );
+    return { dir, files: files.sort((a, b) => b.mtime - a.mtime) };
+  } catch {
+    return { dir: buildPlannerDir(), files: [] };
+  }
+});
+
+ipcMain.handle("overlay:read-build", async (_e, name) => {
+  // Only plain file names from the listing — no paths.
+  if (typeof name !== "string" || name !== path.basename(name) || !name.toLowerCase().endsWith(".build"))
+    throw new Error("Invalid build file name");
+  return fs.promises.readFile(path.join(buildPlannerDir(), name), "utf8");
+});
+
+ipcMain.handle("overlay:open-build-file", async () => {
+  const result = await dialog.showOpenDialog({
+    title: "Open a Path of Exile 2 .build file",
+    properties: ["openFile"],
+    filters: [{ name: "Build Planner", extensions: ["build", "json"] }],
+    defaultPath: buildPlannerDir(),
+  });
+  if (result.canceled || !result.filePaths[0]) return null;
+  return fs.promises.readFile(result.filePaths[0], "utf8");
+});
 
 // ---------------------------------------------------------------------------
 // Hotkeys
@@ -310,29 +365,57 @@ logWatcher.on("area", (event) => {
   lastArea = event;
   send("overlay:area", event);
 });
+logWatcher.on("scene", (event) => {
+  lastScene = event;
+  send("overlay:scene", event);
+});
+logWatcher.on("level", (event) => {
+  levels.delete(event.name); // re-insert → Map order = most recent last
+  levels.set(event.name, { name: event.name, cls: event.cls, level: event.level });
+  send("overlay:level", event);
+});
+logWatcher.on("dialogue", (event) => {
+  if (!event.initial) send("overlay:dialogue", event);
+});
+
+function resetLogState() {
+  lastArea = null;
+  lastScene = null;
+  levels.clear();
+}
 
 function startLogWatcher() {
-  if (!settings.clientLogPath || !fs.existsSync(settings.clientLogPath)) {
-    settings.clientLogPath = findClientLog();
+  if (!getLogPath() || !fs.existsSync(getLogPath())) {
+    setLogPath(findClientLog(settings.game));
     saveSettings();
   }
-  if (settings.clientLogPath) logWatcher.start(settings.clientLogPath);
+  if (getLogPath()) logWatcher.start(getLogPath());
   else logWatcher.stop();
   broadcastState();
   updateTray();
 }
 
+function setGame(game) {
+  if (settings.game === game) return;
+  settings.game = game;
+  saveSettings();
+  resetLogState();
+  startLogWatcher();
+  if (overlay && !overlay.isDestroyed()) overlay.loadURL(pageUrl(overlayHash()));
+  updateTray();
+}
+
 async function chooseClientLog() {
   const result = await dialog.showOpenDialog({
-    title: "Locate Path of Exile's Client.txt (in the game's logs folder)",
+    title: `Locate ${settings.game === "poe2" ? "Path of Exile 2" : "Path of Exile"}'s Client.txt (in the game's logs folder)`,
     properties: ["openFile"],
     filters: [{ name: "Client log", extensions: ["txt"] }],
-    defaultPath: settings.clientLogPath || undefined,
+    defaultPath: getLogPath() || undefined,
   });
   if (result.canceled || !result.filePaths[0]) return;
-  settings.clientLogPath = result.filePaths[0];
+  setLogPath(result.filePaths[0]);
   saveSettings();
-  lastArea = null;
+  resetLogState();
   startLogWatcher();
 }
 
@@ -354,6 +437,14 @@ function updateTray() {
   tray.setContextMenu(
     Menu.buildFromTemplate([
       {
+        label: "Game",
+        submenu: [
+          { label: "Path of Exile", type: "radio", checked: settings.game !== "poe2", click: () => setGame("poe1") },
+          { label: "Path of Exile 2", type: "radio", checked: settings.game === "poe2", click: () => setGame("poe2") },
+        ],
+      },
+      { type: "separator" },
+      {
         label: overlay?.isVisible() ? `Hide overlay\t${hk.toggleVisible}` : `Show overlay\t${hk.toggleVisible}`,
         click: toggleOverlayVisible,
       },
@@ -363,10 +454,12 @@ function updateTray() {
         checked: settings.clickThrough,
         click: (item) => setClickThrough(item.checked),
       },
-      { label: "Open full guide (build import)", click: openGuide },
+      ...(settings.game === "poe2"
+        ? []
+        : [{ label: "Open full guide (build import)", click: openGuide }]),
       { type: "separator" },
       {
-        label: settings.clientLogPath ? "Client.txt: found" : "Client.txt: not found",
+        label: getLogPath() ? "Client.txt: found" : "Client.txt: not found",
         enabled: false,
       },
       { label: "Choose Client.txt…", click: chooseClientLog },

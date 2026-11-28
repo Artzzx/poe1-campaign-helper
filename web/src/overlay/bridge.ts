@@ -12,12 +12,33 @@ export interface AreaEvent {
   initial: boolean;
 }
 
+export interface SceneEvent {
+  scene: string;
+  initial: boolean;
+}
+
+export interface LevelEvent {
+  name: string;
+  cls: string;
+  level: number;
+  initial?: boolean;
+}
+
+export interface DialogueEvent {
+  speaker: string;
+  text: string;
+}
+
 export interface OverlayState {
+  game: "poe1" | "poe2";
   clickThrough: boolean;
   hotkeys: Record<string, string>;
   hotkeyErrors: string[];
   clientLogPath: string | null;
   lastArea: AreaEvent | null;
+  lastScene: SceneEvent | null;
+  /** latest level per character, most recently levelled last */
+  levels: LevelEvent[];
 }
 
 export interface OverlayBridge {
@@ -37,6 +58,13 @@ export interface OverlayBridge {
   onHotkey(cb: (action: HotkeyAction) => void): () => void;
   onArea(cb: (event: AreaEvent) => void): () => void;
   onState(cb: (state: OverlayState) => void): () => void;
+  // PoE2
+  onScene(cb: (event: SceneEvent) => void): () => void;
+  onLevel(cb: (event: LevelEvent) => void): () => void;
+  onDialogue(cb: (event: DialogueEvent) => void): () => void;
+  listBuilds(): Promise<{ dir: string; files: { name: string; mtime: number }[] }>;
+  readBuild(name: string): Promise<string>;
+  openBuildFile(): Promise<string | null>;
 }
 
 declare global {
