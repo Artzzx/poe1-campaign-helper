@@ -76,6 +76,47 @@ The overlay only *reads* the log the game writes for itself, and hotkeys
 only act on the overlay, never on the game. That's the same model as
 widely used tools (Awakened PoE Trade, Exile-UI).
 
+## Path of Exile 2
+
+Tray icon → **Game → Path of Exile 2** switches the overlay to the PoE2
+guide (and back). Each game keeps its own Client.txt path and progress.
+
+**Campaign (Acts 1–4).** Objectives for the zone you're in, with rewards
+and notes. Data: ExileCompass's campaign files (see
+`web/src/poe2/data/ATTRIBUTION.md`). Auto-advance uses three log signals:
+
+- `[SCENE] Set Source [Zone]`: entering a zone ticks everything before it.
+  Towns only count when they're the next stop, so selling or portalling
+  home never skips anything. Going back to an earlier zone does nothing.
+- NPC lines (`Una: …`, `The Rust King: Usurper!`): 66 objectives have
+  dialogue anchors, so progress also moves *inside* a zone.
+- `Alt+Z` right after an auto-advance undoes the whole jump.
+
+Gear icon → **Zone** jumps to any zone if you start mid-campaign.
+League-mechanic objectives are hidden by default (they go stale every
+league); toggle them in settings.
+
+**Build.** Gear icon → Build:
+
+- **`.build` files** (GGG's official format) from
+  `Documents/My Games/Path of Exile 2/BuildPlanner` are listed directly.
+  Download them from poe.ninja (character → Build Planner) or Mobalytics
+  guides (Build Planner Export). Gems and gear unlock by your character
+  level (`level_interval`), read from Client.txt level-ups; the next few
+  unlocks are listed with their level.
+- **Path of Building 2 codes**: paste the export code. Skill sets become
+  stages (guides often name them per act); pick one in the build panel.
+  PoB codes have no per-level timing, so everything in the set shows.
+
+New gems are marked green until you click them (= socketed). `Alt+C`
+toggles the build panel. If several characters level up in your log
+(party play), pick yours under **Character**.
+
+**When 1.0 lands (2026-12-11):** Acts 5–6 replace the Interludes. Copy the
+updated campaign files from ExileCompass (see ATTRIBUTION.md), add
+`act5.json`/`act6.json` in `web/src/poe2/campaign.ts`, and check that
+Acts 1–4 didn't change.
+
 ## How it's built
 
 ```
@@ -85,6 +126,8 @@ overlay/                Electron shell (own workspace: no runtime deps)
   client-log.cjs        Client.txt tailer
 web/src/containers/Overlay/   the compact overlay view (route #/overlay)
 web/src/overlay/              bridge typings + per-zone layout parser
+web/src/containers/OverlayPoe2/   PoE2 overlay view (route #/overlay-poe2)
+web/src/poe2/                 campaign model + matcher, build import, data/
 ```
 
 - The web app is built with `vite build --mode overlay` into

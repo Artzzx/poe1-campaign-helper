@@ -414,7 +414,7 @@ function useZoneLayout(area: { act: number; name: string; is_town_area: boolean 
   return layout;
 }
 
-function IconButton({
+export function IconButton({
   title,
   active,
   onClick,
@@ -445,7 +445,7 @@ function IconButton({
  * non-focusable on Windows (so clicking it never steals focus from the game),
  * and pointer-driven moves are reliable in that mode.
  */
-function DragHeader({ children }: { children: React.ReactNode }) {
+export function DragHeader({ children }: { children: React.ReactNode }) {
   const onPointerDown = async (e: React.PointerEvent<HTMLDivElement>) => {
     if (!bridge || (e.target as HTMLElement).closest("[data-nodrag]")) return;
     const el = e.currentTarget;
@@ -473,7 +473,7 @@ function DragHeader({ children }: { children: React.ReactNode }) {
 }
 
 /** Transparent windows can't be resized from their edges on Windows. */
-function ResizeGrip() {
+export function ResizeGrip() {
   const onPointerDown = async (e: React.PointerEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
     el.setPointerCapture(e.pointerId);

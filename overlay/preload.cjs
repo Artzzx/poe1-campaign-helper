@@ -20,4 +20,11 @@ contextBridge.exposeInMainWorld("overlay", {
   onHotkey: (cb) => subscribe("overlay:hotkey", cb),
   onArea: (cb) => subscribe("overlay:area", cb),
   onState: (cb) => subscribe("overlay:state", cb),
+  // PoE2
+  onScene: (cb) => subscribe("overlay:scene", cb),
+  onLevel: (cb) => subscribe("overlay:level", cb),
+  onDialogue: (cb) => subscribe("overlay:dialogue", cb),
+  listBuilds: () => ipcRenderer.invoke("overlay:list-builds"),
+  readBuild: (name) => ipcRenderer.invoke("overlay:read-build", name),
+  openBuildFile: () => ipcRenderer.invoke("overlay:open-build-file"),
 });

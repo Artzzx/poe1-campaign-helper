@@ -16,9 +16,20 @@ const RoutesContainer = pipe(
 )(lazy(() => import("./Routes")));
 const BuildContainer = withBlank(lazy(() => import("./Build")));
 const OverlayContainer = lazy(() => import("./Overlay"));
+const OverlayPoe2Container = lazy(() => import("./OverlayPoe2"));
 
 export function App() {
   const location = useLocation();
+
+  // Path of Exile 2 overlay (tray → Game → Path of Exile 2)
+  if (location.pathname === "/overlay-poe2")
+    return (
+      <Suspense fallback={null}>
+        <ErrorBoundary FallbackComponent={ErrorFallback}>
+          <Page title="Exile Leveling - PoE2 Overlay" component={<OverlayPoe2Container />} />
+        </ErrorBoundary>
+      </Suspense>
+    );
 
   // Compact in-game overlay: no navbar, no page chrome.
   if (location.pathname === "/overlay")

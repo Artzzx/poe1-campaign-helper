@@ -1,0 +1,201 @@
+.scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: var(--size-4);
+}
+
+.where {
+  padding: var(--size-1) var(--size-3);
+  font-size: 0.8em;
+  color: #c9a24a;
+}
+
+.objectives {
+  list-style: none;
+  padding: var(--size-2) var(--size-3);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.objective {
+  display: flex;
+  gap: var(--size-2);
+  padding: var(--size-1) var(--size-2);
+  border-left: 3px solid transparent;
+  border-radius: 0 var(--border-radius) var(--border-radius) 0;
+  cursor: pointer;
+}
+
+.objective:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.current {
+  border-left-color: #c9a24a;
+  background: rgba(255, 255, 255, 0.07);
+  font-size: 1.05em;
+}
+
+.done {
+  opacity: 0.4;
+}
+
+.check {
+  flex: 0 0 1em;
+  color: #4caf50;
+  padding-top: 0.15em;
+}
+
+.body {
+  min-width: 0;
+}
+
+.tag {
+  margin-left: var(--size-2);
+  padding: 0 0.35em;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
+  font-size: 0.7em;
+  color: var(--accent-primary);
+  vertical-align: middle;
+}
+
+.reward {
+  font-size: 0.85em;
+  color: #8fbf6a;
+}
+
+.note {
+  font-size: 0.85em;
+  color: var(--accent-primary);
+  margin-top: 2px;
+}
+
+.nextZone {
+  padding: 0 var(--size-3) var(--size-2) calc(var(--size-3) + 1.5em);
+  font-size: 0.85em;
+  color: var(--accent-primary);
+}
+
+.empty {
+  padding: var(--size-2) var(--size-3);
+  font-size: 0.85em;
+  color: var(--accent-primary);
+}
+
+.build {
+  margin: 0 var(--size-3);
+  padding-top: var(--size-2);
+  border-top: var(--border-width) solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-1);
+}
+
+.buildHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--size-2);
+}
+
+.buildName {
+  font-weight: var(--font-heavy);
+  color: var(--on-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select {
+  max-width: 60%;
+  background: rgba(0, 0, 0, 0.6);
+  color: var(--on-primary);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: var(--border-radius);
+  padding: 1px 4px;
+  font-size: 0.85em;
+}
+
+.skill {
+  padding: 2px var(--size-2);
+  border-left: 3px solid transparent;
+  cursor: pointer;
+}
+
+.fresh {
+  border-left-color: #4caf50;
+  background: rgba(76, 175, 80, 0.08);
+}
+
+.gemMain {
+  color: #6fa8dc;
+  font-weight: var(--font-heavy);
+}
+
+.gemSupports {
+  color: var(--on-primary);
+  font-size: 0.9em;
+}
+
+.gear {
+  font-size: 0.85em;
+  padding: 0 var(--size-2);
+}
+
+.slot {
+  color: var(--accent-primary);
+}
+
+.unique {
+  color: #c9732a;
+}
+
+.upcoming {
+  font-size: 0.85em;
+  padding: var(--size-1) var(--size-2) 0;
+  color: var(--accent-primary);
+}
+
+.lv {
+  display: inline-block;
+  min-width: 3.2em;
+  color: #c9a24a;
+}
+
+.muted {
+  font-size: 0.8em;
+  color: var(--accent-primary);
+  padding: 0 var(--size-2);
+}
+
+.section {
+  margin-top: var(--size-2);
+  font-weight: var(--font-heavy);
+  color: var(--on-secondary);
+}
+
+.fileButton {
+  text-align: left;
+  cursor: pointer;
+  padding: 1px var(--size-2);
+  border-radius: var(--border-radius);
+  color: #6fa8dc;
+}
+
+.fileButton:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.paste {
+  width: 100%;
+  background: rgba(0, 0, 0, 0.5);
+  color: var(--on-primary);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: var(--border-radius);
+  font-family: monospace;
+  font-size: 0.8em;
+  resize: vertical;
+}
